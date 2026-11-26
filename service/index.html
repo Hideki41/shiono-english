@@ -66,6 +66,8 @@ footer{text-align:center;color:#6b7280;font-size:12px;padding:10px 0}
   <div class="row"><button class="pr" id="l-play">🔊 質問を聞く</button><button class="sp" id="l-slow">🐢 ゆっくり</button></div>
   <input type="text" id="l-type" placeholder="聞こえた英語を入力（任意）" autocomplete="off">
   <div class="heard" id="l-heard"></div>
+  <button class="sp hide" id="l-hint" style="width:100%;margin-bottom:8px">💡 考えるヒント（コンセプト・技法）</button>
+  <div class="heard hide" id="l-hintbox" style="color:#fbbf24"></div>
   <button class="pr hide" id="l-show" style="width:100%">答えを見る（質問の文字と意味）</button>
   <div class="row hide" id="l-judge"><button class="ng" id="l-ng">聞き取れず</button><button class="ok" id="l-ok">聞き取れた</button></div>
 </section>
@@ -104,6 +106,7 @@ footer{text-align:center;color:#6b7280;font-size:12px;padding:10px 0}
 <script src="data.js"></script>
 <script src="answers.js"></script>
 <script src="work.js"></script>
+<script src="work_simple.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const KEY="shionoService_v1";
@@ -173,16 +176,20 @@ function lNext(){
   $("l-tag").textContent=QUESTIONS[lq][0];
   $("l-q").textContent="🔈 ボタンを押すとお客様の質問が流れます";$("l-ja").textContent="";$("l-heard").textContent="";$("l-type").value="";$("l-ans").classList.add("hide");
   $("l-show").classList.remove("hide");$("l-judge").classList.add("hide");
+  $("l-hintbox").classList.add("hide");$("l-hintbox").textContent="";
+  $("l-hint").classList.toggle("hide",!QUESTIONS[lq][3]);
   say(QUESTIONS[lq][1],.9);
 }
 $("l-play").onclick=()=>say(QUESTIONS[lq][1],.9);
 $("l-slow").onclick=()=>say(QUESTIONS[lq][1],.6);
+$("l-hint").onclick=()=>{const h=QUESTIONS[lq][3];if(h){$("l-hintbox").textContent="💡 "+h+"　→ まず英語で答えを考えてみよう";$("l-hintbox").classList.remove("hide")}};
 $("l-show").onclick=()=>{
   const q=QUESTIONS[lq],t=$("l-type").value.trim();
   $("l-q").textContent=q[1];$("l-ja").textContent=q[2];
   if(t)$("l-heard").innerHTML="あなた: "+t+' <b style="color:#34d399">(一致 '+sim(t,q[1])+'%)</b>';
   const a=ANSWERS[q[1]];if(a){$("l-ae").textContent=a[0];$("l-aj").textContent=a[1];$("l-ans").classList.remove("hide")}
-  $("l-show").classList.add("hide");$("l-judge").classList.remove("hide");
+  $("l-show").classList.add("hide");$("l-hint").classList.add("hide");$("l-judge").classList.remove("hide");
+  if(q[3]){$("l-hintbox").textContent="💡 "+q[3];$("l-hintbox").classList.remove("hide")}
 };
 $("l-aplay").onclick=()=>{const a=ANSWERS[QUESTIONS[lq][1]];a&&say(a[0],.9)};
 function lGrade(ok){
@@ -243,11 +250,12 @@ $("p-ok").onclick=()=>pGrade(true);$("p-ng").onclick=()=>pGrade(false);
 
 /* ---- 普段の業務(1文ずつ) ---- */
 let wi=null,wst=0,wq=[];
+const WORK_ALL=[...WORK_SIMPLE,...WORK.map(c=>["ログ:"+c[0],c[1],c[2]])];
 function initWork(){
-  if(!$("wsel").options.length)["すべて",...new Set(WORK.map(c=>c[0]))].forEach(c=>$("wsel").add(new Option(c,c)));
+  if(!$("wsel").options.length)["★シンプル全部","すべて(ログ由来含む)",...new Set(WORK_ALL.map(c=>c[0]))].forEach(c=>$("wsel").add(new Option(c,c)));
   wBuild();
 }
-function wBuild(){const c=$("wsel").value;wq=WORK.filter(x=>c==="すべて"||x[0]===c).sort(()=>Math.random()-.5);wNext()}
+function wBuild(){const c=$("wsel").value;wq=WORK_ALL.filter(x=>c==="すべて(ログ由来含む)"||(c==="★シンプル全部"?!x[0].startsWith("ログ:"):x[0]===c)).sort(()=>Math.random()-.5);wNext()}
 function wNext(){
   if(!wq.length)wBuild();wi=wq.shift();wst=0;
   $("wja").textContent=wi[2];$("wen").textContent="";$("wcnt").textContent="残り "+wq.length;
