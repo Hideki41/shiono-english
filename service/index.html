@@ -100,6 +100,7 @@ footer{text-align:center;color:#6b7280;font-size:12px;padding:10px 0}
     <select id="lmsel"></select></div>
   <div class="card"><div class="lc" id="lmcnt"></div><div class="lj" id="lmja"></div><div class="le" id="lmen"></div></div>
   <div class="bar" style="gap:6px"><button id="lmprev" class="sp" style="flex:1;padding:14px">⏮ 前へ</button><button id="lmrep" class="sp" style="flex:1;padding:14px">🔁 もう一度</button><button id="lmnext" class="sp" style="flex:1;padding:14px">次へ ⏭</button></div>
+  <button id="lmshuf" class="sp" style="width:100%;padding:12px;margin-top:6px">🔀 シャッフル: オフ</button>
   <button id="lmplay">▶ 再生（止めるまで流れ続けます）</button>
   <div class="bar">音声ファイル再生なので、画面ロック・他アプリ使用中も流れます。</div>
 </div>
@@ -273,13 +274,27 @@ let PL={},lmAudio=new Audio(),wake=null,lmOn=false,lmK=0;lmAudio.loop=true;
 fetch("audio/playlists.json").then(r=>r.json()).then(j=>{
   $("lmsel").innerHTML=j.map(g=>`<optgroup label="${g.group}">`+g.lists.map(l=>{PL[l.name]=l;return `<option>${l.name}</option>`}).join("")+`</optgroup>`).join("");
 }).catch(()=>{});
+let lmShuf=false,lmOrder=[],lmPos=0;
+function lmMake(n,first){lmOrder=[...Array(n).keys()].filter(i=>i!==first).sort(()=>Math.random()-.5);lmOrder.unshift(first);lmPos=0}
 lmAudio.ontimeupdate=()=>{
   const m=PL[$("lmsel").value];if(!m)return;let k=0;
   while(k+1<m.starts.length&&m.starts[k+1]<=lmAudio.currentTime)k++;
+  if(lmShuf&&k!==lmK&&lmOrder.length&&k!==lmOrder[lmPos]){lmGo(1);return}
   lmK=k;$("lmcnt").textContent=(k+1)+" / "+m.starts.length;$("lmja").textContent=m.ja[k];$("lmen").textContent=m.en[k];
 };
-function lmSeek(k){const m=PL[$("lmsel").value];if(!m)return;k=(k+m.starts.length)%m.starts.length;if(lmAudio.src)lmAudio.currentTime=m.starts[k]+0.05}
-$("lmprev").onclick=()=>lmSeek(lmK-1);$("lmnext").onclick=()=>lmSeek(lmK+1);$("lmrep").onclick=()=>lmSeek(lmK);
+function lmGo(d){
+  const m=PL[$("lmsel").value];if(!m)return;
+  if(lmPos+d>=lmOrder.length){lmMake(m.starts.length,Math.floor(Math.random()*m.starts.length))}
+  else lmPos=Math.max(0,lmPos+d);
+  lmSeekRaw(lmOrder[lmPos]);
+}
+function lmSeekRaw(k){const m=PL[$("lmsel").value];if(!m||!lmAudio.src)return;lmK=k;lmAudio.currentTime=m.starts[k]+0.05;$("lmcnt").textContent=(k+1)+" / "+m.starts.length;$("lmja").textContent=m.ja[k];$("lmen").textContent=m.en[k]}
+function lmSeek(k){const m=PL[$("lmsel").value];if(!m)return;k=(k+m.starts.length)%m.starts.length;lmSeekRaw(k)}
+$("lmprev").onclick=()=>lmShuf?lmGo(-1):lmSeek(lmK-1);$("lmnext").onclick=()=>lmShuf?lmGo(1):lmSeek(lmK+1);$("lmrep").onclick=()=>lmSeek(lmK);
+$("lmshuf").onclick=()=>{
+  lmShuf=!lmShuf;$("lmshuf").textContent="🔀 シャッフル: "+(lmShuf?"オン":"オフ");$("lmshuf").classList.toggle("on",lmShuf);
+  const m=PL[$("lmsel").value];if(lmShuf&&m)lmMake(m.starts.length,lmK);
+};
 async function lmStart(){
   const m=PL[$("lmsel").value];if(!m)return;
   lmOn=true;$("lmplay").textContent="■ 停止";$("lmplay").classList.add("on");
@@ -290,7 +305,10 @@ async function lmStart(){
     navigator.mediaSession.setActionHandler("play",()=>lmAudio.play());
     navigator.mediaSession.setActionHandler("pause",lmStop);navigator.mediaSession.setActionHandler("stop",lmStop);
   }
-  lmAudio.src="audio/"+m.file;lmAudio.play().catch(()=>lmStop());
+  if(lmShuf)lmMake(m.starts.length,Math.floor(Math.random()*m.starts.length));
+  lmAudio.src="audio/"+m.file;
+  if(lmShuf)lmAudio.addEventListener("loadedmetadata",()=>lmSeekRaw(lmOrder[0]),{once:true});
+  lmAudio.play().catch(()=>lmStop());
 }
 function lmStop(){
   lmOn=false;lmAudio.pause();
